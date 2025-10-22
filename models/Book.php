@@ -26,6 +26,7 @@ use app\models\SoftDeleteBehavior;
 class Book extends ActiveRecord
 {
     public $authorIds = []; // Виртуальное поле для мультиселекта авторов
+    public $photoFile; // Виртуальное поле для загрузки файла
     /**
      * {@inheritdoc}
      */
@@ -83,12 +84,16 @@ class Book extends ActiveRecord
     public function rules()
     {
         return [
-            [['title'], 'required'],
+            [['title', 'year_of_release'], 'required', 'message' => 'Поле "{attribute}" обязательно для заполнения'],
+            [['title'], 'string', 'max' => 100, 'message' => 'Название не должно превышать 100 символов'],
+            [['description'], 'string', 'max' => 1000, 'message' => 'Описание не должно превышать 1000 символов'],
+            [['year_of_release'], 'integer', 'min' => 1000, 'max' => 9999, 'message' => 'Год издания должен быть 4-значным числом'],
             [['year_of_release', 'created_at', 'updated_at', 'deleted_at'], 'integer'],
-            [['description'], 'string'],
-            [['title', 'isbn', 'photo'], 'string', 'max' => 255],
-            [['isbn'], 'unique'],
-            [['authorIds'], 'safe', 'skipOnEmpty' => true],
+            [['isbn', 'photo'], 'string', 'max' => 255],
+            [['isbn'], 'unique', 'message' => 'Книга с таким ISBN уже существует'],
+            [['authorIds'], 'required', 'message' => 'Необходимо выбрать хотя бы одного автора'],
+            [['authorIds'], 'validateAuthors'],
+            [['photoFile'], 'file', 'skipOnEmpty' => true, 'extensions' => 'png, jpg, jpeg, gif', 'maxSize' => 5 * 1024 * 1024, 'message' => 'Файл должен быть изображением (PNG, JPG, JPEG, GIF) размером не более 5MB'], // 5MB
         ];
     }
 
@@ -205,6 +210,53 @@ class Book extends ActiveRecord
         if (!$this->isNewRecord) {
             $this->authorIds = $this->getAuthors()->select('id')->column();
         }
+    }
+
+    /**
+     * Validate authors exist in database
+     */
+    public function validateAuthors($attribute, $params)
+    {
+        if (!empty($this->authorIds) && is_array($this->authorIds)) {
+            $existingAuthors = Author::find()
+                ->where(['id' => $this->authorIds])
+                ->andWhere(['deleted_at' => null])
+                ->count();
+            
+            if ($existingAuthors !== count($this->authorIds)) {
+                $this->addError($attribute, 'Выбранные авторы не существуют или были удалены');
+            }
+        }
+    }
+
+    /**
+     * Upload photo file
+     */
+    public function uploadPhoto()
+    {
+        if ($this->photoFile) {
+            $uploadPath = Yii::getAlias('@webroot/uploads/books/');
+            
+            // Создаем директорию если не существует
+            if (!is_dir($uploadPath)) {
+                mkdir($uploadPath, 0755, true);
+            }
+            
+            // Генерируем уникальное имя файла
+            $fileName = uniqid() . '_' . $this->photoFile->baseName . '.' . $this->photoFile->extension;
+            $filePath = $uploadPath . $fileName;
+            
+            if ($this->photoFile->saveAs($filePath)) {
+                // Удаляем старое фото если есть
+                if ($this->photo && file_exists(Yii::getAlias('@webroot/uploads/books/') . $this->photo)) {
+                    unlink(Yii::getAlias('@webroot/uploads/books/') . $this->photo);
+                }
+                
+                $this->photo = $fileName;
+                return true;
+            }
+        }
+        return false;
     }
 
 

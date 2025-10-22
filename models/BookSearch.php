@@ -11,6 +11,7 @@ use yii\data\ActiveDataProvider;
  */
 class BookSearch extends Book
 {
+    public $authorName; // Поле для поиска по авторам
     /**
      * {@inheritdoc}
      */
@@ -18,7 +19,7 @@ class BookSearch extends Book
     {
         return [
             [['year_of_release'], 'integer'],
-            [['title', 'description', 'isbn', 'photo'], 'safe'],
+            [['title', 'description', 'isbn', 'photo', 'authorName'], 'safe'],
         ];
     }
 
@@ -40,9 +41,8 @@ class BookSearch extends Book
      */
     public function search($params)
     {
-        $query = Book::find();
-
-        // add conditions that should always apply here
+        // Создаем запрос без SoftDeleteBehavior
+        $query = Book::find()->where(['books.deleted_at' => null]);
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
@@ -51,8 +51,6 @@ class BookSearch extends Book
         $this->load($params);
 
         if (!$this->validate()) {
-            // uncomment the following line if you do not want to return any records when validation fails
-            // $query->where('0=1');
             return $dataProvider;
         }
 
@@ -65,6 +63,17 @@ class BookSearch extends Book
             ->andFilterWhere(['like', 'description', $this->description])
             ->andFilterWhere(['like', 'isbn', $this->isbn])
             ->andFilterWhere(['like', 'photo', $this->photo]);
+
+        // Поиск по авторам
+        if (!empty($this->authorName)) {
+            $query->innerJoin('book_author', 'books.id = book_author.book_id')
+                ->innerJoin('authors', 'book_author.author_id = authors.id AND authors.deleted_at IS NULL')
+                ->andWhere(['or',
+                    ['like', 'authors.name', $this->authorName],
+                    ['like', 'authors.lastname', $this->authorName],
+                    ['like', 'authors.surname', $this->authorName]
+                ]);
+        }
 
         return $dataProvider;
     }

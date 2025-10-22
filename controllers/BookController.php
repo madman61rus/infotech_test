@@ -5,6 +5,7 @@ namespace app\controllers;
 use Yii;
 use app\models\Book;
 use app\models\BookSearch;
+use app\models\Author;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
 use yii\filters\VerbFilter;
@@ -26,6 +27,12 @@ class BookController extends Controller
                 'rules' => [
                     [
                         'allow' => true,
+                        'actions' => ['catalog', 'view', 'rating'],
+                        'roles' => ['?', '@'],
+                    ],
+                    [
+                        'allow' => true,
+                        'actions' => ['index', 'create', 'update', 'delete', 'search-authors'],
                         'roles' => ['@'],
                     ],
                 ],
@@ -55,6 +62,50 @@ class BookController extends Controller
     }
 
     /**
+     * Public catalog view for guests and users
+     * @return mixed
+     */
+    public function actionCatalog()
+    {
+        $searchModel = new BookSearch();
+        $dataProvider = $searchModel->search(Yii::$app->request->queryParams);
+        
+        // Сортировка по названию по умолчанию
+        $dataProvider->sort->defaultOrder = ['title' => SORT_ASC];
+
+        return $this->render('catalog', [
+            'searchModel' => $searchModel,
+            'dataProvider' => $dataProvider,
+        ]);
+    }
+
+    /**
+     * Authors rating page
+     * @return mixed
+     */
+    public function actionRating()
+    {
+        $year = Yii::$app->request->get('year', date('Y'));
+        
+        // Получаем топ 10 авторов по количеству книг за выбранный год
+        $query = Author::find()
+            ->select(['authors.*', 'COUNT(books.id) as book_count'])
+            ->innerJoin('book_author', 'authors.id = book_author.author_id')
+            ->innerJoin('books', 'book_author.book_id = books.id')
+            ->where(['books.year_of_release' => $year])
+            ->groupBy('authors.id')
+            ->orderBy(['book_count' => SORT_DESC])
+            ->limit(10);
+            
+        $topAuthors = $query->all();
+
+        return $this->render('rating', [
+            'topAuthors' => $topAuthors,
+            'selectedYear' => $year,
+        ]);
+    }
+
+    /**
      * Displays a single Book model.
      * @param integer $id
      * @return mixed
@@ -62,8 +113,17 @@ class BookController extends Controller
      */
     public function actionView($id)
     {
+        $model = $this->findModel($id);
+        
+        // Для гостей показываем публичную версию
+        if (Yii::$app->user->isGuest) {
+            return $this->render('public-view', [
+                'model' => $model,
+            ]);
+        }
+        
         return $this->render('view', [
-            'model' => $this->findModel($id),
+            'model' => $model,
         ]);
     }
 
@@ -76,8 +136,17 @@ class BookController extends Controller
     {
         $model = new Book();
 
-        if ($model->load(Yii::$app->request->post()) && $model->save()) {
-            return $this->redirect(['view', 'id' => $model->id]);
+        if ($model->load(Yii::$app->request->post())) {
+            // Загружаем файл если он был загружен
+            $model->photoFile = \yii\web\UploadedFile::getInstance($model, 'photoFile');
+            
+            if ($model->save()) {
+                // Загружаем фото после сохранения модели
+                $model->uploadPhoto();
+                $model->save(false); // Сохраняем имя файла
+                
+                return $this->redirect(['view', 'id' => $model->id]);
+            }
         }
 
         return $this->render('create', [
@@ -96,8 +165,19 @@ class BookController extends Controller
     {
         $model = $this->findModel($id);
 
-        if ($model->load(Yii::$app->request->post()) && $model->save()) {
-            return $this->redirect(['view', 'id' => $model->id]);
+        if ($model->load(Yii::$app->request->post())) {
+            // Загружаем файл если он был загружен
+            $model->photoFile = \yii\web\UploadedFile::getInstance($model, 'photoFile');
+            
+            if ($model->save()) {
+                // Загружаем фото после сохранения модели
+                if ($model->photoFile) {
+                    $model->uploadPhoto();
+                    $model->save(false); // Сохраняем имя файла
+                }
+                
+                return $this->redirect(['view', 'id' => $model->id]);
+            }
         }
 
         return $this->render('update', [
@@ -121,16 +201,24 @@ class BookController extends Controller
 
     /**
      * AJAX action to search authors
-     * @return string JSON response
+     * @return array JSON response
      */
-    public function actionSearchAuthors($q = null)
+    public function actionSearchAuthors()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
         
+        $q = Yii::$app->request->get('q');
+        
+        if (empty($q) || strlen($q) < 2) {
+            return ['results' => []];
+        }
+        
         $authors = Author::find()
-            ->where(['like', 'name', $q])
-            ->orWhere(['like', 'lastname', $q])
-            ->orWhere(['like', 'surname', $q])
+            ->where(['or',
+                ['like', 'name', $q],
+                ['like', 'lastname', $q],
+                ['like', 'surname', $q]
+            ])
             ->limit(20)
             ->all();
             

@@ -57,10 +57,15 @@ class SiteController extends Controller
     /**
      * Displays homepage.
      *
-     * @return string
+     * @return string|\yii\web\Response
      */
     public function actionIndex()
     {
+        // Для гостей перенаправляем на каталог книг
+        if (Yii::$app->user->isGuest) {
+            return $this->redirect(['/book/catalog']);
+        }
+        
         return $this->render('index');
     }
 
