@@ -63,6 +63,7 @@ $this->registerCssFile('https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font
             'options' => ['class' => 'navbar-nav'],
             'items' => [
                 ['label' => 'Каталог книг', 'url' => ['/book/catalog']],
+                ['label' => 'Каталог авторов', 'url' => ['/author/catalog']],
                 ['label' => 'Рейтинг', 'url' => ['/book/rating']],
             ]
         ]);
