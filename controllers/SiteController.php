@@ -125,4 +125,38 @@ class SiteController extends Controller
     {
         return $this->render('about');
     }
+
+    /**
+     * Displays books page.
+     *
+     * @return string
+     */
+    public function actionBooks()
+    {
+        return $this->render('books');
+    }
+
+    /**
+     * Displays authors page.
+     *
+     * @return string
+     */
+    public function actionAuthors()
+    {
+        return $this->render('authors');
+    }
+
+    /**
+     * Displays users page (admin only).
+     *
+     * @return string
+     */
+    public function actionUsers()
+    {
+        if (!Yii::$app->user->can('admin')) {
+            throw new \yii\web\ForbiddenHttpException('Доступ запрещён');
+        }
+        
+        return $this->render('users');
+    }
 }
