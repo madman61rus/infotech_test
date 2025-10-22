@@ -16,7 +16,7 @@ use app\models\Author;
 
     <?= $form->field($model, 'title')->textInput(['maxlength' => true]) ?>
 
-    <?= $form->field($model, 'year_of_release')->textInput(['type' => 'number', 'min' => 1000, 'max' => 9999]) ?>
+    <?= $form->field($model, 'year_of_release')->textInput(['type' => 'number', 'min' => 1455, 'max' => date('Y')]) ?>
 
     <?= $form->field($model, 'description')->textarea(['rows' => 6]) ?>
 

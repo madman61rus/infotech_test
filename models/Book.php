@@ -87,7 +87,7 @@ class Book extends ActiveRecord
             [['title', 'year_of_release'], 'required', 'message' => 'Поле "{attribute}" обязательно для заполнения'],
             [['title'], 'string', 'max' => 100, 'message' => 'Название не должно превышать 100 символов'],
             [['description'], 'string', 'max' => 1000, 'message' => 'Описание не должно превышать 1000 символов'],
-            [['year_of_release'], 'integer', 'min' => 1000, 'max' => 9999, 'message' => 'Год издания должен быть 4-значным числом'],
+            [['year_of_release'], 'integer', 'min' => 1455, 'max' => date('Y'), 'tooBig' => 'Год издания не может быть больше текущего года', 'tooSmall' => 'Год издания не может быть раньше 1455 года (изобретение книгопечатания)'],
             [['year_of_release', 'created_at', 'updated_at', 'deleted_at'], 'integer'],
             [['isbn', 'photo'], 'string', 'max' => 255],
             [['isbn'], 'unique', 'message' => 'Книга с таким ISBN уже существует'],
