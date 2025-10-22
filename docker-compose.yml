@@ -8,21 +8,24 @@ services:
     ports:
       - '8000:80'
     environment:
-      - DB_HOST=db
-      - DB_PORT=3306
-      - DB_NAME=yii2basic
-      - DB_USER=yii2
-      - DB_PASSWORD=yii2
+      - DB_HOST=${DB_HOST:-db}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_NAME=${DB_NAME:-yii2basic}
+      - DB_USER=${DB_USER:-yii2}
+      - DB_PASSWORD=${DB_PASSWORD:-yii2}
+      - YII_DEBUG=${YII_DEBUG:-true}
+      - YII_ENV=${YII_ENV:-dev}
+      - COOKIE_VALIDATION_KEY=${COOKIE_VALIDATION_KEY:-change-me-in-env}
     depends_on:
       - db
   db:
     image: mysql:8.0
     command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     environment:
-      - MYSQL_ROOT_PASSWORD=root
-      - MYSQL_DATABASE=yii2basic
-      - MYSQL_USER=yii2
-      - MYSQL_PASSWORD=yii2
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:-root}
+      - MYSQL_DATABASE=${DB_NAME:-yii2basic}
+      - MYSQL_USER=${DB_USER:-yii2}
+      - MYSQL_PASSWORD=${DB_PASSWORD:-yii2}
     ports:
       - '3306:3306'
     volumes:
