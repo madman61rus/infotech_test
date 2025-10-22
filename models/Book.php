@@ -281,5 +281,79 @@ class Book extends ActiveRecord
                 }
             }
         }
+        
+        // Отправляем уведомления подписчикам при создании новой книги
+        if ($insert) {
+            $this->notifySubscribers();
+        }
+    }
+    
+    /**
+     * Notify subscribers about new book
+     */
+    private function notifySubscribers()
+    {
+        if (empty($this->authorIds) || !is_array($this->authorIds)) {
+            return;
+        }
+        
+        // Получаем уникальные номера телефонов всех подписчиков авторов этой книги
+        $allPhones = [];
+        foreach ($this->authorIds as $authorId) {
+            $phones = \app\models\Subscription::getUniquePhonesForAuthor($authorId);
+            $allPhones = array_merge($allPhones, $phones);
+        }
+        
+        // Убираем дубликаты
+        $allPhones = array_unique($allPhones);
+        
+        if (empty($allPhones)) {
+            return;
+        }
+        
+        // Формируем сообщение
+        $authors = Author::find()->where(['id' => $this->authorIds])->all();
+        $authorNames = [];
+        foreach ($authors as $author) {
+            $authorNames[] = $author->getFullName();
+        }
+        
+        $message = "📚 Новая книга: \"{$this->title}\" от " . implode(', ', $authorNames) . " ({$this->year_of_release} г.)";
+        
+        // Отправляем SMS всем подписчикам
+        foreach ($allPhones as $phone) {
+            $this->sendNotificationSms($phone, $message);
+        }
+    }
+    
+    /**
+     * Send notification SMS
+     * @param string $phone
+     * @param string $message
+     */
+    private function sendNotificationSms($phone, $message)
+    {
+        $config = require Yii::getAlias('@app/config/sms.php');
+        $smsConfig = $config['smspilot'];
+        
+        $url = $smsConfig['api_url'] . '?' . http_build_query([
+            'send' => $message,
+            'to' => $phone,
+            'from' => $smsConfig['sender'],
+            'apikey' => $smsConfig['api_key'],
+            'format' => 'json',
+            'lang' => 'ru'
+        ]);
+        
+        try {
+            $response = file_get_contents($url);
+            $data = json_decode($response, true);
+            
+            if (isset($data['error'])) {
+                Yii::error("SMS notification error for {$phone}: " . ($data['error']['description_ru'] ?? $data['error']['description']));
+            }
+        } catch (\Exception $e) {
+            Yii::error("SMS notification failed for {$phone}: " . $e->getMessage());
+        }
     }
 }

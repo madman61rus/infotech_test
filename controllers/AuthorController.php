@@ -5,6 +5,7 @@ namespace app\controllers;
 use Yii;
 use app\models\Author;
 use app\models\AuthorSearch;
+use app\models\Subscription;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
 use yii\filters\VerbFilter;
@@ -26,7 +27,7 @@ class AuthorController extends Controller
                 'rules' => [
                     [
                         'allow' => true,
-                        'actions' => ['catalog', 'view'],
+                        'actions' => ['catalog', 'view', 'subscribe'],
                         'roles' => ['?', '@'],
                     ],
                     [
@@ -98,6 +99,53 @@ class AuthorController extends Controller
             'model' => $model,
         ]);
     }
+
+    /**
+     * Subscribe to author notifications
+     * @param integer $id
+     * @return mixed
+     */
+    public function actionSubscribe($id)
+    {
+        $model = $this->findModel($id);
+        $phone = Yii::$app->request->post('phone');
+        
+        if (!$phone) {
+            Yii::$app->session->setFlash('error', 'Номер телефона не указан');
+            return $this->redirect(['view', 'id' => $id]);
+        }
+        
+        // Валидация российского номера телефона
+        $phone = preg_replace('/[^0-9+]/', '', $phone);
+        if (!preg_match('/^\+7\d{10}$/', $phone)) {
+            Yii::$app->session->setFlash('error', 'Некорректный российский номер телефона. Формат: +7XXXXXXXXXX');
+            return $this->redirect(['view', 'id' => $id]);
+        }
+        
+        // Получаем ID пользователя (null для гостей)
+        $userId = Yii::$app->user->isGuest ? null : Yii::$app->user->id;
+        
+        // Проверяем, не подписан ли уже пользователь
+        if (Subscription::isSubscribed($userId, $id)) {
+            Yii::$app->session->setFlash('warning', 'Вы уже подписаны на уведомления этого автора');
+            return $this->redirect(['view', 'id' => $id]);
+        }
+        
+        // Создаем подписку
+        $subscription = new Subscription();
+        $subscription->user_id = $userId;
+        $subscription->phone = $phone;
+        $subscription->author_id = $id;
+        
+        if ($subscription->save()) {
+            Yii::$app->session->setFlash('success', 'Подписка оформлена! Вы будете получать уведомления о новых книгах этого автора.');
+        } else {
+            Yii::$app->session->setFlash('error', 'Ошибка создания подписки: ' . implode(', ', $subscription->getFirstErrors()));
+        }
+        
+        return $this->redirect(['view', 'id' => $id]);
+    }
+    
 
     /**
      * Creates a new Author model.
